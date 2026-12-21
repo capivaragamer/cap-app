@@ -1,0 +1,29 @@
+name: Gerar APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Aceitar licenças do Android SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 8.7
+      - name: Testes unitários (regras de estoque)
+        run: gradle :app:testDebugUnitTest --no-daemon
+      - name: Gerar APK release assinado
+        run: gradle :app:assembleRelease --no-daemon
+      - name: Guardar o APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: EstoqueCarro-APK
+          path: app/build/outputs/apk/release/*.apk
