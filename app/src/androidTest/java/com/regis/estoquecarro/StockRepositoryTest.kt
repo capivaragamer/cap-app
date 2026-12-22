@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.regis.estoquecarro.backup.BackupException
 import com.regis.estoquecarro.backup.BackupManager
+import com.regis.estoquecarro.backup.BackupJson
 import com.regis.estoquecarro.core.LoadMode
 import com.regis.estoquecarro.core.StockException
 import com.regis.estoquecarro.data.AppDatabase
@@ -180,4 +181,34 @@ class StockRepositoryTest {
         repo.cancelOrder(o1)
         assertEquals("João Silva", dao.order(o1)!!.customerName) // nome sobrevive ao estorno
     }
+    @Test fun olderBackupWithoutNewFieldsRemainsReadable() {
+        val legacyJson = """
+            {
+              "products": [{
+                "id": 1, "name": "Queijo", "unit": "kg", "allowsDecimal": true,
+                "photoFile": null, "stockMilli": 5000, "minStockMilli": 0,
+                "sortOrder": 0, "createdAt": 1
+              }],
+              "orders": [{
+                "id": 1, "token": "legacy-order", "createdAt": 2, "status": "ACTIVE"
+              }],
+              "items": [{
+                "id": 1, "orderId": 1, "productId": 1,
+                "productName": "Queijo", "unit": "kg", "qtyMilli": 1000
+              }],
+              "batches": [],
+              "movements": [],
+              "settings": []
+            }
+        """.trimIndent()
+
+        val data = BackupJson.decode(legacyJson)
+        assertFalse(data.products.single().archived)
+        assertEquals(null, data.orders.single().customerName)
+        assertFalse(data.orders.single().requiresWeighing)
+        assertEquals(null, data.items.single().weighedMilli)
+        assertEquals(null, data.items.single().weighedAt)
+        assertTrue(data.weighingLogs.isEmpty())
+    }
+
 }
