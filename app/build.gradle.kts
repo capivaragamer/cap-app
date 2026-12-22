@@ -17,21 +17,11 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // Chave fixa do projeto: mantém a mesma assinatura em toda nova versão,
-    // o que permite ATUALIZAR o app sem desinstalar (e sem perder os dados).
-    signingConfigs {
-        create("release") {
-            storeFile = rootProject.file("keystore/release.jks")
-            storePassword = "estoque123"
-            keyAlias = "estoque"
-            keyPassword = "estoque123"
-        }
-    }
-
+    // Assinatura de release será configurada futuramente com GitHub Secrets.
+    // O build Debug é usado para validação e instalação durante o desenvolvimento.
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
         }
     }
 
