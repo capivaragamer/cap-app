@@ -281,7 +281,6 @@ class StockRepository(
     ) = db.withTransaction {
         val order = dao.order(orderId) ?: throw StockException.NotFound("Pedido #$orderId não encontrado.")
         if (order.status != OrderStatus.ACTIVE) throw StockException.Invalid("Pedido cancelado não pode ser editado.")
-        if (!order.requiresWeighing) throw StockException.Invalid("Pedido antigo sem pesagem real não pode ser editado por esta tela.")
         if (newItems.isEmpty()) throw StockException.Empty("O pedido precisa ter ao menos um produto.")
 
         val oldItems = dao.itemsOf(orderId).associateBy { it.productId }
