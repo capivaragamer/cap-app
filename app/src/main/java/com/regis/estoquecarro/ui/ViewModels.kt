@@ -211,6 +211,9 @@ class EntryViewModel(val kind: EntryKind) : ViewModel() {
                     }
                     restoring = false
                     _ready.value = true
+                } else {
+                    _inputs.value = emptyMap()
+                    _customer.value = ""
                 }
             }
         }
