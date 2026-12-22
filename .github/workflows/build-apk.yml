@@ -24,10 +24,11 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Aceitar licenças e instalar Android SDK 34
-        run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+      - name: Configurar Android SDK 34
+        uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+          packages: platform-tools platforms;android-34 build-tools;34.0.0
 
       - name: Configurar Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
