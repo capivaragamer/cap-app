@@ -11,6 +11,7 @@ import com.regis.estoquecarro.data.AppDatabase
 import com.regis.estoquecarro.data.MovementType
 import com.regis.estoquecarro.data.OrderEntity
 import com.regis.estoquecarro.data.OrderItemEntity
+import com.regis.estoquecarro.data.OrderDraftEntity
 import com.regis.estoquecarro.data.OrderStatus
 import com.regis.estoquecarro.data.PhotoStore
 import com.regis.estoquecarro.data.StockRepository
@@ -134,11 +135,35 @@ class WeighingRepositoryTest {
         fails<StockException.Invalid> { runBlocking { repo.saveWeighings(o, mapOf(q to 1_500L)) } }
     }
 
+    @Test fun editingFinalizedOrderAdjustsOnlyTheDifference() = runBlocking<Unit> {
+        val q = prod("Queijo", stock = 20_000)
+        val p = prod("Presunto", stock = 10_000)
+        val order = repo.placeOrder(tok(), linkedMapOf(q to 2_000L), "Cliente")
+        repo.saveWeighings(order, mapOf(q to 2_200L))
+        assertEquals(17_800L, stock(q))
+
+        repo.editFinalizedOrder(order, "Cliente atualizado", linkedMapOf(
+            q to (2_500L to 1_800L),
+            p to (1_000L to 700L),
+        ))
+        assertEquals(18_200L, stock(q))
+        assertEquals(9_300L, stock(p))
+        assertEquals("Cliente atualizado", dao.order(order)!!.customerName)
+        assertEquals(2, dao.itemsOf(order).size)
+
+        repo.editFinalizedOrder(order, "Cliente atualizado", mapOf(q to (2_500L to 2_000L)))
+        assertEquals(18_000L, stock(q))
+        assertEquals(10_000L, stock(p))
+        assertEquals(1, dao.itemsOf(order).size)
+        assertEquals(3, dao.movementsOf(q).count { it.type == MovementType.WEIGH })
+    }
+
     @Test fun backupKeepsWeighingsAndAudit() = runBlocking<Unit> {
         val photos = PhotoStore(ctx)
         val q = prod("Queijo", stock = 20_000)
         val o = repo.placeOrder(tok(), mapOf(q to 2_000L), "Maria")
         repo.saveWeighings(o, mapOf(q to 2_180L))
+        dao.saveOrderDraft(OrderDraftEntity(token = "draft-token", customerName = "Rascunho", inputsJson = "{\"1\":\"2,5\"}", updatedAt = 123L))
         val mgr = BackupManager(ctx, db, photos)
         val f = File(ctx.cacheDir, "bk-weigh.zip")
         mgr.export(Uri.fromFile(f))
@@ -148,5 +173,7 @@ class WeighingRepositoryTest {
         assertEquals(2_180L, dao.itemsOf(o).single().weighedMilli)
         assertEquals("Maria", dao.order(o)!!.customerName)
         assertEquals(1, dao.allWeighingLogs().size)
+        assertEquals("draft-token", dao.orderDraft()!!.token)
+        assertEquals("Rascunho", dao.orderDraft()!!.customerName)
     }
 }
