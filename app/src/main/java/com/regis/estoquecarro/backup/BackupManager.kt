@@ -9,6 +9,7 @@ import com.regis.estoquecarro.data.MovementEntity
 import com.regis.estoquecarro.data.MovementType
 import com.regis.estoquecarro.data.OrderEntity
 import com.regis.estoquecarro.data.OrderItemEntity
+import com.regis.estoquecarro.data.OrderDraftEntity
 import com.regis.estoquecarro.data.OrderStatus
 import com.regis.estoquecarro.data.PhotoStore
 import com.regis.estoquecarro.data.ProductEntity
@@ -35,6 +36,7 @@ data class BackupData(
     val movements: List<MovementEntity>,
     val settings: List<SettingEntity>,
     val weighingLogs: List<WeighingLogEntity> = emptyList(),
+    val orderDraft: OrderDraftEntity? = null,
 )
 
 class BackupPreview internal constructor(
@@ -62,7 +64,7 @@ class BackupManager(
         val data = db.withTransaction {
             BackupData(
                 dao.allProducts(), dao.allOrders(), dao.allOrderItems(),
-                dao.allBatches(), dao.allMovements(), dao.allSettings(), dao.allWeighingLogs(),
+                dao.allBatches(), dao.allMovements(), dao.allSettings(), dao.allWeighingLogs(), dao.orderDraft(),
             )
         }.let { d ->
             d.copy(products = d.products.map {
@@ -103,6 +105,7 @@ class BackupManager(
         "movimentações" to d.movements.size,
         "fotos" to d.products.count { it.photoFile != null },
         "pesagens" to d.weighingLogs.size,
+        "rascunho de pedido" to if (d.orderDraft == null) 0 else 1,
     )
 
     /** Lê e valida o arquivo SEM alterar nada. Lança [BackupException] se houver qualquer problema. */
@@ -205,11 +208,12 @@ class BackupManager(
             val d = preview.data
             db.withTransaction {
                 dao.deleteAllWeighingLogs(); dao.deleteAllMovements(); dao.deleteAllOrderItems(); dao.deleteAllOrders()
-                dao.deleteAllBatches(); dao.deleteAllProducts(); dao.deleteAllSettings()
+                dao.deleteAllBatches(); dao.deleteAllProducts(); dao.deleteAllSettings(); dao.deleteOrderDraft()
                 dao.insertProducts(d.products); dao.insertOrders(d.orders)
                 dao.insertOrderItems(d.items); dao.insertBatches(d.batches)
                 dao.insertMovements(d.movements); dao.insertSettings(d.settings)
                 dao.insertWeighingLogs(d.weighingLogs)
+                d.orderDraft?.let { dao.saveOrderDraft(it) }
             }
         } catch (e: Exception) {
             tmpPhotos.deleteRecursively()
@@ -227,7 +231,7 @@ class BackupManager(
 
     companion object {
         const val APP_ID = "estoque-carro"
-        const val SCHEMA = 3
+        const val SCHEMA = 4
         private val SAFE_NAME = Regex("^[A-Za-z0-9._-]+$")
     }
 }
@@ -269,6 +273,10 @@ internal object BackupJson {
             .put("productName", it.productName).put("unit", it.unit).put("requestedMilli", it.requestedMilli)
             .put("previousMilli", it.previousMilli).put("newMilli", it.newMilli)
             .put("stockDeltaMilli", it.stockDeltaMilli).put("createdAt", it.createdAt)) } })
+        root.put("orderDraft", d.orderDraft?.let {
+            JSONObject().put("id", it.id).put("token", it.token).put("customerName", it.customerName)
+                .put("inputsJson", it.inputsJson).put("updatedAt", it.updatedAt)
+        } ?: JSONObject.NULL)
         return root.toString()
     }
 
@@ -319,6 +327,15 @@ internal object BackupJson {
                     createdAt = it.getLong("createdAt"),
                 )
             } ?: emptyList(),
+            orderDraft = if (r.has("orderDraft") && !r.isNull("orderDraft")) {
+                r.getJSONObject("orderDraft").let {
+                    OrderDraftEntity(
+                        id = it.getInt("id"), token = it.getString("token"),
+                        customerName = it.getString("customerName"), inputsJson = it.getString("inputsJson"),
+                        updatedAt = it.getLong("updatedAt"),
+                    )
+                }
+            } else null,
         )
     }
 }
