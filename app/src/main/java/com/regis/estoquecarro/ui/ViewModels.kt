@@ -267,7 +267,7 @@ class EntryViewModel(val kind: EntryKind) : ViewModel() {
         viewModelScope.launch {
             val r = runCatching {
                 when (kind) {
-                    EntryKind.ORDER -> repo.placeOrder(token, items, _customer.value)
+                    EntryKind.ORDER -> draftMutex.withLock { repo.placeOrder(token, items, _customer.value) }
                     EntryKind.RESTOCK -> repo.restock(token, items)
                     EntryKind.LOAD -> repo.load(token, items, mode)
                 }
