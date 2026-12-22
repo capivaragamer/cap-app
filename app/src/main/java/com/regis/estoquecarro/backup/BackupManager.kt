@@ -233,8 +233,8 @@ class BackupManager(
 }
 
 internal object BackupJson {
-    private fun JSONObject.longOrNull(k: String): Long? = if (isNull(k)) null else getLong(k)
-    private fun JSONObject.stringOrNull(k: String): String? = if (isNull(k)) null else getString(k)
+    private fun JSONObject.longOrNull(k: String): Long? = if (!has(k) || isNull(k)) null else getLong(k)
+    private fun JSONObject.stringOrNull(k: String): String? = if (!has(k) || isNull(k)) null else getString(k)
     private fun <T> JSONArray.mapObjects(f: (JSONObject) -> T): List<T> =
         (0 until length()).map { f(getJSONObject(it)) }
 
@@ -281,7 +281,7 @@ internal object BackupJson {
                     allowsDecimal = it.getBoolean("allowsDecimal"), photoFile = it.stringOrNull("photoFile"),
                     stockMilli = it.getLong("stockMilli"), minStockMilli = it.getLong("minStockMilli"),
                     sortOrder = it.getInt("sortOrder"), createdAt = it.getLong("createdAt"),
-                    archived = it.getBoolean("archived"),
+                    archived = it.optBoolean("archived", false),
                 )
             },
             orders = r.getJSONArray("orders").mapObjects {
