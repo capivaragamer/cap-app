@@ -146,6 +146,16 @@ data class WeighingLogEntity(
     val createdAt: Long,
 )
 
+@Entity(tableName = "order_drafts")
+data class OrderDraftEntity(
+    @PrimaryKey val id: Int = 1,
+    val token: String,
+    val customerName: String,
+    /** JSON object productId -> texto digitado; mantém inclusive valores ainda não confirmados. */
+    val inputsJson: String,
+    val updatedAt: Long,
+)
+
 @Entity(tableName = "settings")
 data class SettingEntity(
     @PrimaryKey val settingKey: String,
