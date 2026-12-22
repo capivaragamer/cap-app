@@ -1,29 +1,52 @@
-name: Gerar APK
+name: Validar e gerar APK Debug
+
 on:
   push:
     branches: [main, master]
+  pull_request:
+    branches: [main, master]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  build:
+  android:
+    name: Testes e compilação Android
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
-      - name: Aceitar licenças do Android SDK
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-      - uses: gradle/actions/setup-gradle@v3
+          java-version: "17"
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar plataforma e build-tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Configurar Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.7
-      - name: Testes unitários (regras de estoque)
+          gradle-version: "8.7"
+
+      - name: Executar testes unitários
         run: gradle :app:testDebugUnitTest --no-daemon
-      - name: Gerar APK release assinado
-        run: gradle :app:assembleRelease --no-daemon
-      - name: Guardar o APK
+
+      - name: Compilar APK Debug
+        run: gradle :app:assembleDebug --no-daemon
+
+      - name: Publicar APK para teste
         uses: actions/upload-artifact@v4
         with:
-          name: EstoqueCarro-APK
-          path: app/build/outputs/apk/release/*.apk
+          name: EstoqueCarro-debug-APK
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
