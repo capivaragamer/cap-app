@@ -323,7 +323,7 @@ fun OrderDetailScreen(orderId: Long, main: MainViewModel, onBack: () -> Unit, on
         if (!cancelled) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (weighing) GoldButton("Conferir / corrigir pesagem", { onWeigh(orderId) }, Modifier.fillMaxWidth())
-                GoldOutlineButton("Editar pedido e quantidades", { onEdit(orderId) }, Modifier.fillMaxWidth())
+                if (!isPendingWeigh(o)) GoldOutlineButton("Editar pedido e quantidades", { onEdit(orderId) }, Modifier.fillMaxWidth())
                 RedButton("Cancelar / estornar pedido", { confirm = true }, Modifier.fillMaxWidth())
             }
         }
