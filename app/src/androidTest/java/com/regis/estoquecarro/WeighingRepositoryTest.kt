@@ -135,6 +135,24 @@ class WeighingRepositoryTest {
         fails<StockException.Invalid> { runBlocking { repo.saveWeighings(o, mapOf(q to 1_500L)) } }
     }
 
+    @Test fun orderDraftSurvivesDatabaseCloseAndReopen() = runBlocking<Unit> {
+        val name = "draft-persistence-${UUID.randomUUID()}.db"
+        val first = AppDatabase.build(ctx, name)
+        first.dao().saveOrderDraft(
+            OrderDraftEntity(token = "persistent-token", customerName = "Cliente em atendimento",
+                inputsJson = "{\\"7\\":\\"3,250\\"}", updatedAt = 999L)
+        )
+        first.close()
+
+        val reopened = AppDatabase.build(ctx, name)
+        val draft = reopened.dao().orderDraft()!!
+        assertEquals("persistent-token", draft.token)
+        assertEquals("Cliente em atendimento", draft.customerName)
+        assertTrue(draft.inputsJson.contains("3,250"))
+        reopened.close()
+        ctx.deleteDatabase(name)
+    }
+
     @Test fun editingFinalizedOrderAdjustsOnlyTheDifference() = runBlocking<Unit> {
         val q = prod("Queijo", stock = 20_000)
         val p = prod("Presunto", stock = 10_000)
