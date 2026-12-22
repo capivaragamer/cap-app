@@ -247,7 +247,7 @@ private fun MovementRow(m: MovementEntity, photo: String?, onClick: () -> Unit) 
 }
 
 @Composable
-fun OrderDetailScreen(orderId: Long, main: MainViewModel, onBack: () -> Unit, onWeigh: (Long) -> Unit) {
+fun OrderDetailScreen(orderId: Long, main: MainViewModel, onBack: () -> Unit, onWeigh: (Long) -> Unit, onEdit: (Long) -> Unit) {
     val context = LocalContext.current
     val data by remember(orderId) { main.orderFlow(orderId) }.collectAsState(initial = null)
     val logs by remember(orderId) { main.weighingLogsFlow(orderId) }.collectAsState(initial = emptyList())
@@ -323,6 +323,7 @@ fun OrderDetailScreen(orderId: Long, main: MainViewModel, onBack: () -> Unit, on
         if (!cancelled) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (weighing) GoldButton("Conferir / corrigir pesagem", { onWeigh(orderId) }, Modifier.fillMaxWidth())
+                GoldOutlineButton("Editar pedido e quantidades", { onEdit(orderId) }, Modifier.fillMaxWidth())
                 RedButton("Cancelar / estornar pedido", { confirm = true }, Modifier.fillMaxWidth())
             }
         }
