@@ -66,7 +66,7 @@ interface StockDao {
     @Query("DELETE FROM order_items WHERE id = :itemId")
     suspend fun deleteOrderItem(itemId: Long)
 
-    @Query("UPDATE orders SET customerName = :name WHERE id = :orderId")
+    @Query("UPDATE orders SET customerName = :name, requiresWeighing = 1 WHERE id = :orderId")
     suspend fun updateOrderCustomer(orderId: Long, name: String?)
 
     @Query("UPDATE orders SET status = :status, cancelledAt = :at WHERE id = :id")
