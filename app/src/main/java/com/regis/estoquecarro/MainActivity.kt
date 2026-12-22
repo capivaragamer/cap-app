@@ -30,13 +30,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -63,6 +68,8 @@ import com.regis.estoquecarro.ui.LocalPhotoStore
 import com.regis.estoquecarro.ui.MainViewModel
 import com.regis.estoquecarro.ui.OrderDetailScreen
 import com.regis.estoquecarro.ui.ProductDetailScreen
+import com.regis.estoquecarro.ui.DonationScreen
+import com.regis.estoquecarro.ui.EditOrderScreen
 import com.regis.estoquecarro.ui.ProductEditScreen
 import com.regis.estoquecarro.ui.Red
 import com.regis.estoquecarro.ui.PendingOrdersScreen
@@ -106,6 +113,19 @@ private fun AppRoot() {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val longArg = listOf(navArgument("id") { type = NavType.LongType })
+    val context = LocalContext.current
+    var showDonationReminder by remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(route) {
+        if (route == "home") {
+            kotlinx.coroutines.delay(1500)
+            val month = java.time.YearMonth.now().toString()
+            val prefs = context.getSharedPreferences("estoquecarro_reminders", android.content.Context.MODE_PRIVATE)
+            if (prefs.getString("donation_month", null) != month) {
+                prefs.edit().putString("donation_month", month).apply()
+                showDonationReminder = true
+            }
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -135,6 +155,7 @@ private fun AppRoot() {
                     onOrganize = { nav.navigate("organize") },
                     onBackup = { nav.navigate("backup") },
                     onAlerts = { nav.navigate("alerts") },
+                    onDonation = { nav.navigate("donation") },
                 )
             }
             composable("organize") { OrganizeScreen(main) { nav.popBackStack() } }
@@ -168,13 +189,35 @@ private fun AppRoot() {
                     e.arguments!!.getLong("id"), main,
                     onBack = { nav.popBackStack() },
                     onWeigh = { nav.navigate("weigh/$it") },
+                    onEdit = { nav.navigate("editOrder/$it") },
                 )
             }
             composable("weigh/{id}", arguments = longArg) { e ->
                 WeighScreen(e.arguments!!.getLong("id"), main) { nav.popBackStack() }
             }
+            composable("editOrder/{id}", arguments = longArg) { e ->
+                EditOrderScreen(e.arguments!!.getLong("id"), main) { nav.popBackStack() }
+            }
             composable("backup") { BackupScreen(main) { nav.popBackStack() } }
+            composable("donation") { DonationScreen { nav.popBackStack() } }
         }
+    }
+
+    if (showDonationReminder) {
+        AlertDialog(
+            onDismissRequest = { showDonationReminder = false },
+            title = { Text("Ajude a manter o aplicativo ❤️", fontWeight = FontWeight.Bold) },
+            text = { Text("O EstoqueCarro é gratuito. Se ele ajuda no seu trabalho, você pode contribuir voluntariamente para manter e melhorar o projeto. A contribuição nunca é obrigatória.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDonationReminder = false
+                    nav.navigate("donation")
+                }) { Text("Contribuir", color = Gold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDonationReminder = false }) { Text("Agora não", color = Color.White) }
+            },
+        )
     }
 }
 

@@ -57,6 +57,18 @@ interface StockDao {
     @Insert
     suspend fun insertOrderItems(items: List<OrderItemEntity>)
 
+    @Insert
+    suspend fun insertOrderItem(item: OrderItemEntity): Long
+
+    @Update
+    suspend fun updateOrderItem(item: OrderItemEntity)
+
+    @Query("DELETE FROM order_items WHERE id = :itemId")
+    suspend fun deleteOrderItem(itemId: Long)
+
+    @Query("UPDATE orders SET customerName = :name, requiresWeighing = 1 WHERE id = :orderId")
+    suspend fun updateOrderCustomer(orderId: Long, name: String?)
+
     @Query("UPDATE orders SET status = :status, cancelledAt = :at WHERE id = :id")
     suspend fun setOrderStatus(id: Long, status: String, at: Long?)
 
@@ -102,6 +114,16 @@ interface StockDao {
 
     @Query("SELECT * FROM movements ORDER BY id ASC")
     suspend fun allMovements(): List<MovementEntity>
+
+    // ---- rascunho persistente do pedido em andamento
+    @Query("SELECT * FROM order_drafts WHERE id = 1")
+    suspend fun orderDraft(): OrderDraftEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveOrderDraft(draft: OrderDraftEntity)
+
+    @Query("DELETE FROM order_drafts WHERE id = 1")
+    suspend fun deleteOrderDraft()
 
     // ---- configurações
     @Query("SELECT settingValue FROM settings WHERE settingKey = :key")

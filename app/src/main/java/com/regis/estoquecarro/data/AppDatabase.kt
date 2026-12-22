@@ -10,9 +10,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(
     entities = [
         ProductEntity::class, OrderEntity::class, OrderItemEntity::class,
-        BatchEntity::class, MovementEntity::class, SettingEntity::class, WeighingLogEntity::class,
+        BatchEntity::class, MovementEntity::class, SettingEntity::class, WeighingLogEntity::class, OrderDraftEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -45,10 +45,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v3 -> v4: rascunho persistente do pedido em andamento. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `order_drafts` (`id` INTEGER NOT NULL, `token` TEXT NOT NULL, " +
+                        "`customerName` TEXT NOT NULL, `inputsJson` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+            }
+        }
+
         // Sem fallbackToDestructiveMigration: o banco nunca é apagado por engano.
         fun build(context: Context, name: String = "estoque.db"): AppDatabase =
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
 
         fun inMemory(context: Context): AppDatabase =

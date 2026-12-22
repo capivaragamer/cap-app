@@ -69,6 +69,8 @@ class StockRepository(
             OrderItemEntity(orderId = orderId, productId = p.id, productName = p.name, unit = p.unit, qtyMilli = -ch.delta)
         })
         applyChanges(changes, snaps, MovementType.SALE, now, orderId = orderId)
+        // A confirmação do pedido e a remoção do rascunho são atômicas: não há rascunho órfão.
+        dao.deleteOrderDraft()
         orderId
     }
 
@@ -267,5 +269,112 @@ class StockRepository(
 
     suspend fun setSortMode(mode: SortMode) {
         dao.putSetting(SettingEntity(Settings.SORT_MODE, mode.name))
+    }
+
+
+    /**
+     * Edita um pedido ainda ativo (inclusive já pesado). O mapa contém productId -> (solicitado, real).
+     * O estoque é ajustado somente pela diferença entre a saída aplicada anteriormente e a nova.
+     */
+    suspend fun editFinalizedOrder(
+        orderId: Long,
+        customerName: String?,
+        newItems: Map<Long, Pair<Long, Long>>,
+    ) = db.withTransaction {
+        val order = dao.order(orderId) ?: throw StockException.NotFound("Pedido #$orderId não encontrado.")
+        if (order.status != OrderStatus.ACTIVE) throw StockException.Invalid("Pedido cancelado não pode ser editado.")
+        val currentItems = dao.itemsOf(orderId)
+        if (order.requiresWeighing && currentItems.any { it.weighedMilli == null }) {
+            throw StockException.Invalid("Conclua a pesagem real antes de editar este pedido no histórico.")
+        }
+        if (newItems.isEmpty()) throw StockException.Empty("O pedido precisa ter ao menos um produto.")
+
+        val oldItems = currentItems.associateBy { it.productId }
+        val allIds = (oldItems.keys + newItems.keys).toSet()
+        val snaps = snapshots(allIds, requireActive = false)
+        for ((productId, quantities) in newItems) {
+            val product = dao.product(productId) ?: throw StockException.NotFound("Produto não encontrado.")
+            if (productId !in oldItems && product.archived) {
+                throw StockException.Invalid("Não é possível adicionar produto arquivado: ${product.name}.")
+            }
+            val requested = quantities.first
+            if (requested <= 0) throw StockException.Invalid("A quantidade solicitada deve ser maior que zero.")
+            if (!product.allowsDecimal && requested % Quantity.SCALE != 0L) {
+                throw StockException.Invalid("${product.name} aceita apenas quantidades inteiras.")
+            }
+        }
+
+        val entries = ArrayList<WeighEntry>()
+        for ((productId, oldItem) in oldItems) {
+            val newReal = newItems[productId]?.second ?: 0L
+            val previous = oldItem.weighedMilli ?: oldItem.qtyMilli
+            if (previous != newReal) entries += WeighEntry(productId, previous, newReal)
+        }
+        for ((productId, quantities) in newItems) {
+            if (productId !in oldItems && quantities.second != 0L) {
+                entries += WeighEntry(productId, 0L, quantities.second)
+            }
+        }
+        val changes = if (entries.isEmpty()) emptyList() else StockPlanner.planWeigh(snaps, entries)
+        val now = clock()
+
+        dao.updateOrderCustomer(orderId, customerName?.trim()?.take(80)?.ifEmpty { null })
+
+        for ((productId, oldItem) in oldItems) {
+            val values = newItems[productId]
+            if (values == null) {
+                dao.deleteOrderItem(oldItem.id)
+            } else {
+                dao.updateOrderItem(oldItem.copy(qtyMilli = values.first, weighedMilli = values.second, weighedAt = now))
+            }
+        }
+        for ((productId, values) in newItems) {
+            if (productId !in oldItems) {
+                val product = snaps.getValue(productId)
+                dao.insertOrderItem(
+                    OrderItemEntity(
+                        orderId = orderId, productId = productId, productName = product.name, unit = product.unit,
+                        qtyMilli = values.first, weighedMilli = values.second, weighedAt = now,
+                    )
+                )
+            }
+        }
+
+        for (entry in entries) {
+            val product = snaps.getValue(entry.productId)
+            val requested = newItems[entry.productId]?.first ?: 0L
+            dao.insertWeighingLog(
+                WeighingLogEntity(
+                    orderId = orderId, productId = entry.productId, productName = product.name, unit = product.unit,
+                    requestedMilli = requested,
+                    previousMilli = entry.previousMilli, newMilli = entry.newMilli,
+                    stockDeltaMilli = entry.previousMilli - entry.newMilli, createdAt = now,
+                )
+            )
+        }
+        if (changes.isNotEmpty()) {
+            applyChanges(
+                changes, snaps, MovementType.WEIGH, now, orderId = orderId,
+                note = "Edição do pedido #$orderId — ajuste pela diferença da saída real",
+            )
+        }
+    }
+
+    // ------------------------------------------------------------ rascunho persistente
+    suspend fun loadOrderDraft(): OrderDraftEntity? = dao.orderDraft()
+
+    suspend fun saveOrderDraft(token: String, customerName: String, inputsJson: String) {
+        dao.saveOrderDraft(
+            OrderDraftEntity(
+                token = token,
+                customerName = customerName.take(80),
+                inputsJson = inputsJson,
+                updatedAt = clock(),
+            )
+        )
+    }
+
+    suspend fun clearOrderDraft() {
+        dao.deleteOrderDraft()
     }
 }

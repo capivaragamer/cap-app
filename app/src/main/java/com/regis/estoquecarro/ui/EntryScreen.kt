@@ -57,6 +57,7 @@ fun EntryScreen(kind: EntryKind, main: MainViewModel, vm: EntryViewModel) {
     val inputs by vm.inputs.collectAsState()
     val customer by vm.customerName.collectAsState()
     val submitting by vm.submitting.collectAsState()
+    val ready by vm.ready.collectAsState()
     var query by rememberSaveable(kind.name) { mutableStateOf("") }
     var showModeDialog by remember { mutableStateOf(false) }
     var mode by remember { mutableStateOf(LoadMode.ADD) }
@@ -136,7 +137,9 @@ fun EntryScreen(kind: EntryKind, main: MainViewModel, vm: EntryViewModel) {
             SearchField(query, { query = it })
             if (kind == EntryKind.ORDER) CustomerField(customer, { vm.setCustomer(it) })
         }
-        if (products.isEmpty()) {
+        if (kind == EntryKind.ORDER && !ready) {
+            EmptyState("Recuperando pedido em andamento…")
+        } else if (products.isEmpty()) {
             EmptyState("Nenhum produto cadastrado.\nCadastre os produtos na aba Estoque (botão +).")
         } else {
             LazyColumn(Modifier.weight(1f)) {
