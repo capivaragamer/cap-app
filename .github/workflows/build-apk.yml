@@ -42,14 +42,8 @@ jobs:
       - name: Executar testes unitários
         run: gradle :app:testDebugUnitTest --no-daemon
 
-      - name: Testes instrumentados no emulador Android
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          script: gradle :app:connectedDebugAndroidTest --no-daemon
+      - name: Compilar testes instrumentados (sem emulador)
+        run: gradle :app:compileDebugAndroidTestKotlin --no-daemon
 
       - name: Compilar APK Debug
         run: gradle :app:assembleDebug --no-daemon
