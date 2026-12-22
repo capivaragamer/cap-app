@@ -45,7 +45,7 @@ class BackupPreview internal constructor(
 )
 
 /**
- * Backup = um .zip com manifest.json (versão + SHA-256 dos dados), data.json e photos/*.
+ * Backup = um .zip com manifest.json (versão + SHA-256 dos dados), data.json e arquivos de fotos.
  * Restaurar SUBSTITUI todos os dados atuais, depois de validar o arquivo por inteiro.
  */
 class BackupManager(
