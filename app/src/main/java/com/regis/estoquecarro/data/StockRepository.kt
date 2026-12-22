@@ -69,6 +69,8 @@ class StockRepository(
             OrderItemEntity(orderId = orderId, productId = p.id, productName = p.name, unit = p.unit, qtyMilli = -ch.delta)
         })
         applyChanges(changes, snaps, MovementType.SALE, now, orderId = orderId)
+        // A confirmação do pedido e a remoção do rascunho são atômicas: não há rascunho órfão.
+        dao.deleteOrderDraft()
         orderId
     }
 
