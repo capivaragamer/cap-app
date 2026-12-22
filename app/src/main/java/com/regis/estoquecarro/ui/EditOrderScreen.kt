@@ -78,7 +78,6 @@ fun EditOrderScreen(orderId: Long, main: MainViewModel, onBack: () -> Unit) {
         when {
             data == null -> EmptyState("Carregando pedido…")
             data!!.order.status != OrderStatus.ACTIVE -> EmptyState("Pedidos cancelados não podem ser editados.")
-            !data!!.order.requiresWeighing -> EmptyState("Este pedido antigo não possui dados de pesagem real para edição.")
             else -> {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = customer, onValueChange = { customer = it.take(80) }, label = { Text("Cliente") }, singleLine = true, modifier = Modifier.fillMaxWidth())
