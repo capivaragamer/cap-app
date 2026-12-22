@@ -69,6 +69,7 @@ import com.regis.estoquecarro.ui.MainViewModel
 import com.regis.estoquecarro.ui.OrderDetailScreen
 import com.regis.estoquecarro.ui.ProductDetailScreen
 import com.regis.estoquecarro.ui.DonationScreen
+import com.regis.estoquecarro.ui.EditOrderScreen
 import com.regis.estoquecarro.ui.ProductEditScreen
 import com.regis.estoquecarro.ui.Red
 import com.regis.estoquecarro.ui.PendingOrdersScreen
@@ -188,10 +189,14 @@ private fun AppRoot() {
                     e.arguments!!.getLong("id"), main,
                     onBack = { nav.popBackStack() },
                     onWeigh = { nav.navigate("weigh/$it") },
+                    onEdit = { nav.navigate("editOrder/$it") },
                 )
             }
             composable("weigh/{id}", arguments = longArg) { e ->
                 WeighScreen(e.arguments!!.getLong("id"), main) { nav.popBackStack() }
+            }
+            composable("editOrder/{id}", arguments = longArg) { e ->
+                EditOrderScreen(e.arguments!!.getLong("id"), main) { nav.popBackStack() }
             }
             composable("backup") { BackupScreen(main) { nav.popBackStack() } }
             composable("donation") { DonationScreen { nav.popBackStack() } }
