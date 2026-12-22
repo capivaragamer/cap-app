@@ -128,7 +128,7 @@ private fun Tile(emoji: String, label: String, value: String, modifier: Modifier
 }
 
 @Composable
-fun SettingsScreen(onOrganize: () -> Unit, onBackup: () -> Unit, onAlerts: () -> Unit) {
+fun SettingsScreen(onOrganize: () -> Unit, onBackup: () -> Unit, onAlerts: () -> Unit, onDonation: () -> Unit) {
     var showAbout by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("Configurações", emoji = "⚙️")
@@ -136,6 +136,7 @@ fun SettingsScreen(onOrganize: () -> Unit, onBackup: () -> Unit, onAlerts: () ->
             SettingsRow("☰", "Organizar Produtos", "Arraste para reordenar", onOrganize)
             SettingsRow("💾", "Backup e Restauração", "Salvar ou restaurar dados", onBackup)
             SettingsRow("⚠️", "Alertas de Estoque", "Configurar limites", onAlerts)
+            SettingsRow("❤️", "Apoiar o aplicativo", "Contribuição voluntária via Pix", onDonation)
             SettingsRow("ℹ️", "Sobre o Aplicativo", "Versão 1.0.0", { showAbout = true })
         }
     }
