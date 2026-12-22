@@ -148,6 +148,8 @@ class EntryViewModel(val kind: EntryKind) : ViewModel() {
     private val repo = EstoqueApp.container.repo
     private val draftMutex = Mutex()
     private var restoring = kind != EntryKind.ORDER
+    private val _ready = MutableStateFlow(kind != EntryKind.ORDER)
+    val ready: StateFlow<Boolean> = _ready
 
     private val _inputs = MutableStateFlow<Map<Long, String>>(emptyMap())
     val inputs: StateFlow<Map<Long, String>> = _inputs
@@ -178,6 +180,7 @@ class EntryViewModel(val kind: EntryKind) : ViewModel() {
                     }.getOrDefault(emptyMap())
                 }
                 restoring = false
+                _ready.value = true
             }
         }
 
@@ -185,11 +188,29 @@ class EntryViewModel(val kind: EntryKind) : ViewModel() {
             var first = true
             EstoqueApp.container.restoreEpoch.collect {
                 if (first) first = false
-                else {
+                else if (kind == EntryKind.ORDER) {
+                    restoring = true
+                    _ready.value = false
+                    val draft = runCatching { repo.loadOrderDraft() }.getOrNull()
                     _inputs.value = emptyMap()
                     _customer.value = ""
                     token = UUID.randomUUID().toString()
-                    if (kind == EntryKind.ORDER) repo.clearOrderDraft()
+                    if (draft != null) {
+                        token = draft.token
+                        _customer.value = draft.customerName
+                        _inputs.value = runCatching {
+                            val json = JSONObject(draft.inputsJson)
+                            buildMap {
+                                val keys = json.keys()
+                                while (keys.hasNext()) {
+                                    val key = keys.next()
+                                    put(key.toLong(), json.optString(key, ""))
+                                }
+                            }
+                        }.getOrDefault(emptyMap())
+                    }
+                    restoring = false
+                    _ready.value = true
                 }
             }
         }
