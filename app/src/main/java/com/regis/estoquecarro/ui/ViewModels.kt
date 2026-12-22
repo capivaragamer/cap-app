@@ -29,6 +29,9 @@ import kotlinx.coroutines.launch
 import java.text.Collator
 import java.util.Locale
 import java.util.UUID
+import org.json.JSONObject
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 enum class EntryKind { ORDER, RESTOCK, LOAD }
 
@@ -133,11 +136,14 @@ class MainViewModel : ViewModel() {
 }
 
 /**
- * Rascunho de uma aba (Novo Pedido, Reposição ou Carga). Fica na memória do ViewModel, então
- * o que foi digitado continua ali quando o usuário troca de aba.
+ * Mantém os campos da aba e persiste o pedido em andamento no Room.
+ * A tela pode ser destruída pelo Android: o banco, não a memória do ViewModel,
+ * é a fonte de verdade para recuperar cliente, produtos e quantidades.
  */
 class EntryViewModel(val kind: EntryKind) : ViewModel() {
     private val repo = EstoqueApp.container.repo
+    private val draftMutex = Mutex()
+    private var restoring = kind != EntryKind.ORDER
 
     private val _inputs = MutableStateFlow<Map<Long, String>>(emptyMap())
     val inputs: StateFlow<Map<Long, String>> = _inputs
@@ -146,24 +152,66 @@ class EntryViewModel(val kind: EntryKind) : ViewModel() {
     val submitting: StateFlow<Boolean> = _submitting
 
     private val _customer = MutableStateFlow("")
-    /** Nome do cliente do pedido em preparação (só usado em Novo Pedido). Opcional. */
     val customerName: StateFlow<String> = _customer
-
-    fun setCustomer(name: String) { _customer.value = name.take(80) }
 
     private var token = UUID.randomUUID().toString()
 
     init {
+        if (kind == EntryKind.ORDER) {
+            viewModelScope.launch {
+                runCatching { repo.loadOrderDraft() }.getOrNull()?.let { draft ->
+                    token = draft.token
+                    _customer.value = draft.customerName
+                    _inputs.value = runCatching {
+                        val json = JSONObject(draft.inputsJson)
+                        buildMap {
+                            val keys = json.keys()
+                            while (keys.hasNext()) {
+                                val key = keys.next()
+                                put(key.toLong(), json.optString(key, ""))
+                            }
+                        }
+                    }.getOrDefault(emptyMap())
+                }
+                restoring = false
+            }
+        }
+
         viewModelScope.launch {
             var first = true
             EstoqueApp.container.restoreEpoch.collect {
-                if (first) first = false else { _inputs.value = emptyMap(); _customer.value = "" }
+                if (first) first = false
+                else {
+                    _inputs.value = emptyMap()
+                    _customer.value = ""
+                    token = UUID.randomUUID().toString()
+                    if (kind == EntryKind.ORDER) repo.clearOrderDraft()
+                }
             }
         }
     }
 
+    private fun persistDraft() {
+        if (kind != EntryKind.ORDER || restoring || _submitting.value) return
+        viewModelScope.launch {
+            draftMutex.withLock {
+                if (!restoring && !_submitting.value) {
+                    val json = JSONObject()
+                    _inputs.value.forEach { (id, value) -> json.put(id.toString(), value) }
+                    runCatching { repo.saveOrderDraft(token, _customer.value, json.toString()) }
+                }
+            }
+        }
+    }
+
+    fun setCustomer(name: String) {
+        _customer.value = name.take(80)
+        persistDraft()
+    }
+
     fun setInput(id: Long, text: String) {
         _inputs.update { if (text.isEmpty()) it - id else it + (id to text) }
+        persistDraft()
     }
 
     /** Botões + e −: passo de 1 para inteiros e 0,5 para produtos fracionados. */
@@ -177,7 +225,13 @@ class EntryViewModel(val kind: EntryKind) : ViewModel() {
         setInput(p.id, if (next > 0) Quantity.format(next) else "")
     }
 
-    fun clear() { _inputs.value = emptyMap(); _customer.value = "" }
+    fun clear() {
+        _inputs.value = emptyMap()
+        _customer.value = ""
+        if (kind == EntryKind.ORDER) viewModelScope.launch {
+            draftMutex.withLock { repo.clearOrderDraft() }
+        }
+    }
 
     fun submit(items: Map<Long, Long>, mode: LoadMode, onResult: (Result<Long>) -> Unit) {
         if (_submitting.value) return
@@ -190,12 +244,13 @@ class EntryViewModel(val kind: EntryKind) : ViewModel() {
                     EntryKind.LOAD -> repo.load(token, items, mode)
                 }
             }
-            _submitting.value = false
             if (r.isSuccess) {
+                if (kind == EntryKind.ORDER) runCatching { repo.clearOrderDraft() }
                 _inputs.value = emptyMap()
                 _customer.value = ""
                 token = UUID.randomUUID().toString()
             }
+            _submitting.value = false
             onResult(r)
         }
     }
