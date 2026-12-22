@@ -268,4 +268,23 @@ class StockRepository(
     suspend fun setSortMode(mode: SortMode) {
         dao.putSetting(SettingEntity(Settings.SORT_MODE, mode.name))
     }
+
+
+    // ------------------------------------------------------------ rascunho persistente
+    suspend fun loadOrderDraft(): OrderDraftEntity? = dao.orderDraft()
+
+    suspend fun saveOrderDraft(token: String, customerName: String, inputsJson: String) {
+        dao.saveOrderDraft(
+            OrderDraftEntity(
+                token = token,
+                customerName = customerName.take(80),
+                inputsJson = inputsJson,
+                updatedAt = clock(),
+            )
+        )
+    }
+
+    suspend fun clearOrderDraft() {
+        dao.deleteOrderDraft()
+    }
 }
