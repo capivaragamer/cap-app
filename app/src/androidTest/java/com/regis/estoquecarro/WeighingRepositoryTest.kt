@@ -153,6 +153,16 @@ class WeighingRepositoryTest {
         ctx.deleteDatabase(name)
     }
 
+    @Test fun pendingOrderMustBeWeighedBeforeHistoryEdit() = runBlocking<Unit> {
+        val q = prod("Queijo", stock = 10_000)
+        val order = repo.placeOrder(tok(), mapOf(q to 1_000L))
+        fails<StockException.Invalid> {
+            runBlocking { repo.editFinalizedOrder(order, "Cliente", mapOf(q to (1_000L to 1_000L))) }
+        }
+        assertNull(dao.itemsOf(order).single().weighedMilli)
+        assertEquals(9_000L, stock(q))
+    }
+
     @Test fun editingFinalizedOrderAdjustsOnlyTheDifference() = runBlocking<Unit> {
         val q = prod("Queijo", stock = 20_000)
         val p = prod("Presunto", stock = 10_000)
