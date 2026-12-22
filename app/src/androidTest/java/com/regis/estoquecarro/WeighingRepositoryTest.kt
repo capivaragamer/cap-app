@@ -140,7 +140,7 @@ class WeighingRepositoryTest {
         val first = AppDatabase.build(ctx, name)
         first.dao().saveOrderDraft(
             OrderDraftEntity(token = "persistent-token", customerName = "Cliente em atendimento",
-                inputsJson = "{\\"7\\":\\"3,250\\"}", updatedAt = 999L)
+                inputsJson = "{\"7\":\"3,250\"}", updatedAt = 999L)
         )
         first.close()
 
