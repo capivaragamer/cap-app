@@ -114,6 +114,10 @@ class MainViewModel : ViewModel() {
             n
         }
 
+    fun editOrder(
+        id: Long, customerName: String?, items: Map<Long, Pair<Long, Long>>, onResult: (Result<Unit>) -> Unit,
+    ) = launchResult(onResult) { c.repo.editFinalizedOrder(id, customerName, items) }
+
     fun cancelOrder(id: Long, onResult: (Result<Unit>) -> Unit) =
         launchResult(onResult) { c.repo.cancelOrder(id) }
 
