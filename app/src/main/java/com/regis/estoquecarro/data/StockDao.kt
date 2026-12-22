@@ -57,6 +57,18 @@ interface StockDao {
     @Insert
     suspend fun insertOrderItems(items: List<OrderItemEntity>)
 
+    @Insert
+    suspend fun insertOrderItem(item: OrderItemEntity): Long
+
+    @Update
+    suspend fun updateOrderItem(item: OrderItemEntity)
+
+    @Query("DELETE FROM order_items WHERE id = :itemId")
+    suspend fun deleteOrderItem(itemId: Long)
+
+    @Query("UPDATE orders SET customerName = :name WHERE id = :orderId")
+    suspend fun updateOrderCustomer(orderId: Long, name: String?)
+
     @Query("UPDATE orders SET status = :status, cancelledAt = :at WHERE id = :id")
     suspend fun setOrderStatus(id: Long, status: String, at: Long?)
 
